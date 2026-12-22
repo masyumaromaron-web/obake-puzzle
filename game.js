@@ -22,9 +22,6 @@
       face + '</g><ellipse cx="28" cy="55" rx="5" ry="3.5" fill="#ff9d94"/><ellipse cx="72" cy="55" rx="5" ry="3.5" fill="#ff9d94"/></svg>';
   }
 
-  // お化けが消えたあとに残る人魂
-  const FLAME = '<svg class="flame" viewBox="0 0 100 100" aria-hidden="true"><path d="M58 8c4 16 24 26 24 50 0 19-14 32-32 32S18 77 18 59c0-14 9-22 15-31 2 6 4 9 8 11 1-13 7-23 17-31z" fill="#58c9f3" stroke="#14202c" stroke-width="5" stroke-linejoin="round"/><path d="M52 44c3 8 13 13 13 25 0 9-7 14-15 14s-15-5-15-14c0-7 4-11 8-15 1 3 2 4 4 5 0-6 2-11 5-15z" fill="#f2fdff"/></svg>';
-
   // ---------- 保存 ----------
   const KEY = 'obake-puzzle-1';
   const store = { clear: {}, set: { sound: true, auto: true, gentle: false, hold: false }, game: null, seenRules: false };
@@ -99,7 +96,7 @@
   // ---------- パズル ----------
   let G = null, cells = [], tool = CROSS, hint = null, tick = null;
   let memoOn = false; // 「もしも」モード中か
-  let fresh = -1; // いま見つけたばかりのマス(消える演出を1回だけ出す)
+  let fresh = -1; // いま見つけたばかりのマス(現れる演出を1回だけ出す)
 
   function start(level, index, saved) {
     const p = P[level][index], n = p.n, reg = [...p.r].map((ch) => parseInt(ch, 36));
@@ -161,8 +158,8 @@
       const look = m === GHOST ? (G.won ? 'won' : 'found') : q === GHOST ? 'memo' : '';
       if ((b.dataset.look || '') !== look) {
         b.dataset.look = look;
-        b.innerHTML = look === 'found' ? FLAME + (i === fresh ? ghost(G.reg[i]) : '') : look ? ghost(G.reg[i]) : '';
-        b.classList.toggle('leaving', look === 'found' && i === fresh);
+        b.innerHTML = look ? ghost(G.reg[i]) : '';
+        b.classList.toggle('appear', look === 'found' && i === fresh);
       }
       const num = hint && hint.steps ? hint.steps.indexOf(i) + 1 : 0;
       if (num) b.dataset.num = num; else delete b.dataset.num;
@@ -250,7 +247,7 @@
     const record = !G.hints && (!old.best || G.time < old.best);
     store.clear[key] = { best: record ? Math.max(1, G.time) : old.best || 0, perfect: perfect || !!old.perfect };
     store.game = null; save(); SE.win();
-    // さいごの1ぴきが消えたら、みんなで出てくる
+    // さいごの1ぴきが現れたら、みんなで はねる
     const now = G; setTimeout(() => { if (G === now) { G.won = true; draw(); } }, reduced ? 0 : 1000);
     const last = G.index + 1 >= P[G.level].length;
     finish(perfect ? 'かんぺき！' : 'クリア！',
