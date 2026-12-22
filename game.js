@@ -5,7 +5,7 @@
   const LEVELS = [
     { id: 'easy', name: 'やさしい', note: 'はじめての人に' },
     { id: 'normal', name: 'ふつう', note: '7×7' },
-    { id: 'hard', name: 'むずかしい', note: '9×9' },
+    { id: 'hard', name: '難しい', note: '9×9' },
     { id: 'oni', name: 'おに', note: '10×10 から 12×12' },
   ];
   const ROOMS = ['#f2a7a0', '#8ec9e8', '#f6d56b', '#9fd39a', '#c9a9e6', '#f3f0e6', '#e59a4f', '#5fb3a6', '#b9b4a6', '#e58fc0', '#7f9be0', '#c3dc5a'];
@@ -77,7 +77,7 @@
     }
     const g = store.game;
     $('resume').hidden = !g;
-    if (g) $('resume').textContent = 'つづきから(' + levelOf(g.level).name + ' ' + (g.index + 1) + ')';
+    if (g) $('resume').textContent = '続きから(' + levelOf(g.level).name + ' ' + (g.index + 1) + ')';
   }
 
   function drawStages() {
@@ -87,7 +87,7 @@
       const c = store.clear[shownLevel + i], b = document.createElement('button');
       b.innerHTML = (i + 1) + '<small>' + (c ? (c.best ? clock(c.best) : 'クリア') : p.n + '×' + p.n) + '</small>';
       if (c) b.className = c.perfect ? 'perfect' : 'done';
-      b.setAttribute('aria-label', (i + 1) + 'ばん ' + p.n + '×' + p.n + (c ? ' クリアずみ' : ''));
+      b.setAttribute('aria-label', (i + 1) + '番 ' + p.n + '×' + p.n + (c ? ' クリア済み' : ''));
       b.onclick = () => start(shownLevel, i);
       $('stageGrid').append(b);
     });
@@ -174,15 +174,15 @@
       if (num) b.dataset.num = num; else delete b.dataset.num;
       b.classList.toggle('lit', !!hint && (hint.lit.includes(i) || num > 0));
       b.classList.toggle('goal', !!hint && hint.goal.includes(i));
-      b.setAttribute('aria-label', (Math.floor(i / n) + 1) + 'ぎょう ' + (i % n + 1) + 'れつ へや' + (G.reg[i] + 1) + ' ' +
-        (q ? 'もしも ' + ['', 'ばつ', 'おばけ', 'ばつ'][q] : ['から', 'ばつ', 'おばけ', 'ばつ'][m]));
+      b.setAttribute('aria-label', (Math.floor(i / n) + 1) + '行 ' + (i % n + 1) + '列 部屋' + (G.reg[i] + 1) + ' ' +
+        (q ? 'もしも ' + ['', 'ばつ', 'おばけ', 'ばつ'][q] : ['空', 'ばつ', 'おばけ', 'ばつ'][m]));
     });
     fresh = -1;
     $('board').classList.toggle('hinting', !!hint);
     $('board').classList.toggle('memo-on', memoOn);
     $('count').textContent = 'おばけ ' + marks.filter((m) => m === GHOST).length + '/' + n;
     $('hearts').textContent = store.set.gentle ? '' : '♥'.repeat(G.hearts) + '♡'.repeat(3 - G.hearts);
-    $('hearts').setAttribute('aria-label', 'のこり ' + G.hearts);
+    $('hearts').setAttribute('aria-label', '残り ' + G.hearts);
     $('clock').textContent = clock(G.time);
     const anyMemo = memo.some((q) => q === CROSS || q === GHOST);
     $('hintBox').hidden = !hint;
@@ -261,13 +261,13 @@
     const now = G; setTimeout(() => { if (G === now) { G.won = true; draw(); } }, reduced ? 0 : 1000);
     const last = G.index + 1 >= P[G.level].length;
     finish(perfect ? 'かんぺき！' : 'クリア！',
-      'タイム ' + clock(G.time) + (record && old.best ? '(じこベスト！)' : '') + (G.hints ? '　ヒント ' + G.hints + 'かい' : ''),
-      last ? 'ホームへ' : 'つぎの もんだい', () => (last ? go('home') : start(G.level, G.index + 1)), 1, reduced ? 550 : 1900);
+      'タイム ' + clock(G.time) + (record && old.best ? '(自己ベスト！)' : '') + (G.hints ? '　ヒント ' + G.hints + '回' : ''),
+      last ? 'ホームへ' : '次の問題', () => (last ? go('home') : start(G.level, G.index + 1)), 1, reduced ? 550 : 1900);
   }
 
   function lose() {
     G.over = true; store.game = null; save();
-    finish('おばけが にげちゃった', 'まちがいが 3かいに なりました。', 'もういちど', () => start(G.level, G.index), 0, 550);
+    finish('おばけがにげちゃった', 'まちがいが3回になりました。', 'もう一度', () => start(G.level, G.index), 0, 550);
   }
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -281,7 +281,7 @@
   }
 
   // ---------- ヒント ----------
-  const UNIT = { room: 'おへや', row: 'よこの れつ', col: 'たての れつ' };
+  const UNIT = { room: 'お部屋', row: '横の列', col: '縦の列' };
   function clearHint() { hint = null; }
 
   function showHint() {
@@ -291,7 +291,7 @@
     const wrong = marks.findIndex((m, i) => m === CROSS && G.ans.has(i));
     let text, lit = [], goal, act, steps = null;
     if (wrong >= 0) {
-      text = 'この × は ちがうみたい。けして みよう。';
+      text = 'この×はちがうみたい。消してみよう。';
       goal = [wrong]; act = () => { remember(); G.marks[wrong] = EMPTY; };
     } else {
       const cand = new Uint8Array(n * n).fill(1), placed = new Set();
@@ -300,25 +300,25 @@
       const s = E.nextStep(n, reg, units, cand, placed);
       if (!s) return;
       if (s.kind === 'single') {
-        text = 'この ' + UNIT[s.unit.type] + 'は、おけるところが ここだけ。';
+        text = 'この' + UNIT[s.unit.type] + 'は、置ける所がここだけ。';
         lit = s.unit.cells; goal = [s.place]; act = () => place(s.place);
       } else {
         goal = s.remove; act = () => { remember(); s.remove.forEach((i) => { G.marks[i] = CROSS; }); SE.mark(); };
         if (s.kind === 'blocks') {
-          text = 'しろわくに おくと、ひかっている ' + UNIT[s.unit.type] + 'に おけなくなる。だから ×。';
+          text = '白いわくに置くと、光っている' + UNIT[s.unit.type] + 'に置けなくなる。だから×。';
           lit = s.because;
         } else if (s.kind === 'group') {
-          const line = s.axis === 'row' ? 'よこ' : 'たて';
+          const line = s.axis === 'row' ? '横' : '縦';
           text = s.inside
-            ? line + s.k + 'れつぶんの おばけは、ひかっている ' + s.k + 'つの おへやに はいる。だから しろわくは ×。'
-            : 'ひかっている ' + s.k + 'つの おへやだけで、' + line + s.k + 'れつを つかいきる。だから しろわくは ×。';
+            ? line + s.k + '列分のおばけは、光っている' + s.k + 'つのお部屋に入る。だから白いわくは×。'
+            : '光っている' + s.k + 'つのお部屋だけで、' + line + s.k + '列を使い切る。だから白いわくは×。';
           lit = s.because;
         } else {
           steps = s.because; lit = s.unit.cells;
           const rest = steps.slice(1).map((_, k) => k + 2);
-          text = 'もし 1に おくと、' +
-            (rest.length ? rest.join('→') + 'の じゅんに おばけの ばしょが きまって、' : '') +
-            'ひかっている ' + UNIT[s.unit.type] + 'に おけなくなる。だから 1は ×。';
+          text = 'もし1に置くと、' +
+            (rest.length ? rest.join('→') + 'の順におばけの場所が決まって、' : '') +
+            '光っている' + UNIT[s.unit.type] + 'に置けなくなる。だから1は×。';
         }
       }
     }

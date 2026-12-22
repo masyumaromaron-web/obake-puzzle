@@ -4,27 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#14263a">
-<title>おばけのおへや</title>
+<title>おばけのお部屋</title>
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="おばけのおへや">
-<link rel="stylesheet" href="style.css">
+<meta name="apple-mobile-web-app-title" content="おばけのお部屋">
+<link rel="stylesheet" href="style.css?v=db6221b3">
 </head>
 <body>
 
 <main id="home" class="screen">
-  <div class="top"><span></span><button class="round" data-open="settings" aria-label="せってい">⚙︎</button></div>
+  <div class="top"><span></span><button class="round" data-open="settings" aria-label="設定">⚙︎</button></div>
   <div class="hero">
     <div class="ghost-big" id="heroGhost"></div>
-    <h1>おばけのおへや</h1>
-    <p>てれやな おばけを、ひとりずつ おへやへ。</p>
+    <h1>おばけのお部屋</h1>
+    <p>てれやなおばけを、一人ずつお部屋へ。</p>
   </div>
   <button class="primary" id="resume" hidden></button>
   <div class="levels" id="levels"></div>
-  <button class="quiet" data-open="rules">あそびかた</button>
+  <button class="quiet" data-open="rules">遊び方</button>
 </main>
 
 <main id="stages" class="screen" hidden>
@@ -36,47 +36,47 @@
   <div class="top">
     <button class="round" id="toStages" aria-label="もどる">←</button>
     <div class="head"><h2 id="playTitle"></h2><div class="status"><span id="count"></span><span id="hearts"></span><span id="clock"></span></div></div>
-    <button class="round" data-open="settings" aria-label="せってい">⚙︎</button>
+    <button class="round" data-open="settings" aria-label="設定">⚙︎</button>
   </div>
   <div id="field"><div id="board" role="group" aria-label="パズル"></div></div>
   <div class="dock">
     <div class="tools">
       <div class="switch">
-        <button id="toolX" aria-pressed="true"><b>×</b>しるし</button>
+        <button id="toolX" aria-pressed="true"><b>×</b>印</button>
         <button id="toolG" aria-pressed="false"><i id="toolGhost"></i>おばけ</button>
       </div>
       <button id="memo" aria-pressed="false">もしも</button>
     </div>
     <div class="tools">
       <button id="undo">もどす</button>
-      <button id="wipe">×を けす</button>
+      <button id="wipe">×を消す</button>
       <button id="hint">ヒント</button>
-      <button id="memoClear" hidden>ぜんぶ けす</button>
-      <button id="memoFix" hidden>きめる</button>
+      <button id="memoClear" hidden>全部消す</button>
+      <button id="memoFix" hidden>決める</button>
     </div>
-    <div class="hint" id="hintBox" role="status" hidden><p id="hintText"></p><div><button id="hintDo">やってみる</button><button id="hintClose">とじる</button></div></div>
+    <div class="hint" id="hintBox" role="status" hidden><p id="hintText"></p><div><button id="hintDo">やってみる</button><button id="hintClose">閉じる</button></div></div>
   </div>
 </main>
 
 <dialog id="rules">
-  <h2>あそびかた</h2>
+  <h2>遊び方</h2>
   <ol>
-    <li><b>1つの おへやに 1ぴき。</b>おなじ色の かたまりが 1つの おへや。</li>
-    <li><b>よこも たても 1れつに 1ぴき。</b></li>
-    <li><b>となりは はずかしい。</b>ななめでも、くっつくのは だめ。</li>
+    <li><b>1つのお部屋に1ぴき。</b>同じ色のかたまりが1つのお部屋。</li>
+    <li><b>横も縦も1列に1ぴき。</b></li>
+    <li><b>となりははずかしい。</b>ななめでも、くっつくのはだめ。</li>
   </ol>
-  <p>1かい タップで ×じるし。<br>すばやく 2かい タップで おばけを おく。<br>ゆびで なぞると × を まとめて つけられるよ。</p>
-  <p><b>もしも</b>を おすと、ためしに おける。きめるまで ハートは へらないよ。だめなら「ぜんぶ けす」、よければ「きめる」。</p>
+  <p>1回タップで×印。<br>すばやく2回タップでおばけを置く。<br>指でなぞると×をまとめて付けられるよ。</p>
+  <p><b>もしも</b>をおすと、試しに置ける。決めるまでハートは減らないよ。だめなら「全部消す」、よければ「決める」。</p>
   <button class="primary" data-close>わかった</button>
 </dialog>
 
 <dialog id="settings">
-  <h2>せってい</h2>
-  <label><span>おと</span><input type="checkbox" data-set="sound"></label>
-  <label><span>ながおしで おばけを おく<small>2かい タップの かわり。まちがえて おきにくい</small></span><input type="checkbox" data-set="hold"></label>
-  <label><span>おけない マスに じどうで ×</span><input type="checkbox" data-set="auto"></label>
-  <label><span>まちがえても おわらない<small>ハートが へらなくなります</small></span><input type="checkbox" data-set="gentle"></label>
-  <button class="primary" data-close>とじる</button>
+  <h2>設定</h2>
+  <label><span>音</span><input type="checkbox" data-set="sound"></label>
+  <label><span>長おしでおばけを置く<small>2回タップの代わり。まちがえて置きにくい</small></span><input type="checkbox" data-set="hold"></label>
+  <label><span>置けないマスに自動で×</span><input type="checkbox" data-set="auto"></label>
+  <label><span>まちがえても終わらない<small>ハートが減らなくなります</small></span><input type="checkbox" data-set="gentle"></label>
+  <button class="primary" data-close>閉じる</button>
 </dialog>
 
 <dialog id="result">
@@ -84,12 +84,12 @@
   <h2 id="resultTitle"></h2>
   <p id="resultText"></p>
   <button class="primary" id="resultMain"></button>
-  <button class="quiet" id="resultSub">いちらんへ</button>
+  <button class="quiet" id="resultSub">一覧へ</button>
 </dialog>
 
-<script src="engine.js"></script>
-<script src="puzzles.js"></script>
-<script src="game.js"></script>
+<script src="engine.js?v=db6221b3"></script>
+<script src="puzzles.js?v=db6221b3"></script>
+<script src="game.js?v=db6221b3"></script>
 <script>if (location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>
