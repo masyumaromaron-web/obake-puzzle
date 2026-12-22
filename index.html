@@ -33,24 +33,28 @@
 </main>
 
 <main id="play" class="screen" hidden>
-  <div class="top"><button class="round" id="toStages" aria-label="もどる">←</button><h2 id="playTitle"></h2><button class="round" data-open="settings" aria-label="せってい">⚙︎</button></div>
-  <div class="status"><span id="count"></span><span id="hearts"></span><span id="clock"></span></div>
-  <div id="board" role="group" aria-label="パズル"></div>
-  <div class="panel">
-    <div class="hint" id="hintBox" role="status" hidden><p id="hintText"></p><button id="hintDo">やってみる</button></div>
-    <div class="hint memo-bar" id="memoBar" hidden><p>きめるまでは ハートが へらないよ。</p><button id="memoClear">けす</button><button id="memoFix">きめる</button></div>
+  <div class="top">
+    <button class="round" id="toStages" aria-label="もどる">←</button>
+    <div class="head"><h2 id="playTitle"></h2><div class="status"><span id="count"></span><span id="hearts"></span><span id="clock"></span></div></div>
+    <button class="round" data-open="settings" aria-label="せってい">⚙︎</button>
   </div>
-  <div class="tools">
-    <div class="switch">
-      <button id="toolX" aria-pressed="true"><b>×</b>しるし</button>
-      <button id="toolG" aria-pressed="false"><i id="toolGhost"></i>おばけ</button>
+  <div id="field"><div id="board" role="group" aria-label="パズル"></div></div>
+  <div class="dock">
+    <div class="tools">
+      <div class="switch">
+        <button id="toolX" aria-pressed="true"><b>×</b>しるし</button>
+        <button id="toolG" aria-pressed="false"><i id="toolGhost"></i>おばけ</button>
+      </div>
+      <button id="memo" aria-pressed="false">もしも</button>
     </div>
-    <button id="memo" aria-pressed="false">もしも</button>
-  </div>
-  <div class="tools">
-    <button id="undo">もどす</button>
-    <button id="wipe">×を けす</button>
-    <button id="hint">ヒント</button>
+    <div class="tools">
+      <button id="undo">もどす</button>
+      <button id="wipe">×を けす</button>
+      <button id="hint">ヒント</button>
+      <button id="memoClear" hidden>ぜんぶ けす</button>
+      <button id="memoFix" hidden>きめる</button>
+    </div>
+    <div class="hint" id="hintBox" role="status" hidden><p id="hintText"></p><div><button id="hintDo">やってみる</button><button id="hintClose">とじる</button></div></div>
   </div>
 </main>
 
@@ -62,7 +66,7 @@
     <li><b>となりは はずかしい。</b>ななめでも、くっつくのは だめ。</li>
   </ol>
   <p>1かい タップで ×じるし。<br>すばやく 2かい タップで おばけを おく。<br>ゆびで なぞると × を まとめて つけられるよ。</p>
-  <p><b>もしも</b>を おすと、ためしに おける。だめなら「けす」、よければ「きめる」。</p>
+  <p><b>もしも</b>を おすと、ためしに おける。きめるまで ハートは へらないよ。だめなら「ぜんぶ けす」、よければ「きめる」。</p>
   <button class="primary" data-close>わかった</button>
 </dialog>
 

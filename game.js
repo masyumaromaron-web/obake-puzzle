@@ -109,7 +109,8 @@
       memo: saved && saved.memo ? saved.memo.slice() : new Array(n * n).fill(EMPTY), // 仮置きの層
       missed: saved && saved.missed ? saved.missed.slice() : [], // まちがいと分かったマス
     };
-    shownLevel = level; memoOn = false; fresh = -1;
+    shownLevel = level; fresh = -1;
+    memoOn = G.memo.some((q) => q === CROSS || q === GHOST); // 仮置きの途中なら、もしもモードで再開
     build();
     go('play');
     clearHint();
@@ -137,19 +138,27 @@
       const b = document.createElement('button');
       b.className = 'cell'; b.dataset.i = i; b.tabIndex = i ? -1 : 0;
       b.style.setProperty('--room', ROOMS[g]);
-      const edge = (j) => (reg[j] === g ? '1px' : '3px');
-      if (i % n < n - 1) b.style.borderRightWidth = edge(i + 1);
-      if (i < n * (n - 1)) b.style.borderBottomWidth = edge(i + n);
+      // となりが同じ部屋なら細いすき間、ちがう部屋なら太いすき間
+      const edge = (on, j) => (on && reg[j] === g ? '.7px' : '2px');
+      b.style.borderWidth = [edge(i >= n, i - n), edge(i % n < n - 1, i + 1), edge(i < n * (n - 1), i + n), edge(i % n > 0, i - 1)].join(' ');
       board.append(b);
       return b;
     });
+  }
+
+  /** 盤面を、あいている場所いっぱいに広げる。11×11 からは縦も少しのばして押しやすくする。 */
+  function fit() {
+    const f = $('field'), w = Math.min(f.clientWidth, f.clientHeight), b = $('board');
+    b.style.width = w + 'px';
+    b.style.height = Math.min(f.clientHeight, w * (G.n >= 11 ? 1.15 : 1)) + 'px';
+    b.style.setProperty('--size', w / G.n + 'px');
   }
 
   function draw() {
     memoAuto();
     const { n, marks, memo } = G;
     $('playTitle').textContent = levelOf(G.level).name + ' ' + (G.index + 1);
-    $('board').style.setProperty('--size', $('board').clientWidth / n + 'px');
+    fit();
     marks.forEach((m, i) => {
       const b = cells[i], q = m === EMPTY ? memo[i] : EMPTY;
       b.classList.toggle('x', m === CROSS);
@@ -177,7 +186,8 @@
     $('clock').textContent = clock(G.time);
     const anyMemo = memo.some((q) => q === CROSS || q === GHOST);
     $('hintBox').hidden = !hint;
-    $('memoBar').hidden = !!hint || !(memoOn || anyMemo);
+    $('wipe').hidden = $('hint').hidden = memoOn;
+    $('memoClear').hidden = $('memoFix').hidden = !memoOn;
     $('memoClear').disabled = $('memoFix').disabled = !anyMemo;
     $('undo').disabled = !G.undo.length;
     $('wipe').disabled = !marks.some(wipable);
@@ -321,8 +331,10 @@
   // ---------- そうさ ----------
   let paint = null, held = null, last = { i: -1, at: 0, changed: false };
   const cellAt = (e) => {
-    const el = document.elementFromPoint(e.clientX, e.clientY), c = el && el.closest('.cell');
-    return c ? +c.dataset.i : -1;
+    // すき間や角丸の外を押しても、いちばん近いマスになるよう座標から求める
+    const r = $('board').getBoundingClientRect(), n = G ? G.n : 0;
+    const x = Math.floor((e.clientX - r.left) / r.width * n), y = Math.floor((e.clientY - r.top) / r.height * n);
+    return x >= 0 && y >= 0 && x < n && y < n ? y * n + x : -1;
   };
   /** × をつける・消す。何か変わったら true。 */
   function cross(i) {
@@ -410,6 +422,7 @@
     draw(); keep();
   };
   $('hint').onclick = showHint;
+  $('hintClose').onclick = () => { clearHint(); draw(); };
   $('hintDo').onclick = () => { const h = hint; clearHint(); if (h) h.act(); draw(); keep(); };
   $('toStages').onclick = () => go('stages');
   $('resume').onclick = () => { const g = store.game; start(g.level, g.index, g); };
