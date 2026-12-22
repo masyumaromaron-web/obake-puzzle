@@ -12,15 +12,7 @@
   const EMPTY = 0, CROSS = 1, GHOST = 2, AUTO = 3;
 
   // ---------- 絵 ----------
-  function ghost(kind) {
-    const face = [
-      '<circle cx="38" cy="44" r="5"/><circle cx="62" cy="44" r="5"/><ellipse cx="50" cy="57" rx="5" ry="6"/>',
-      '<path d="M32 45q6-7 12 0M56 45q6-7 12 0M43 55q7 8 14 0" fill="none" stroke="#14202c" stroke-width="4" stroke-linecap="round"/>',
-      '<circle cx="38" cy="44" r="5"/><path d="M56 45h12M45 57h10" fill="none" stroke="#14202c" stroke-width="4" stroke-linecap="round"/>',
-    ][kind % 3];
-    return '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M16 84V46C16 25 31 10 50 10s34 15 34 36v38c0 7-8 8-11 2-3-5-9-5-12 0s-8 5-11 0-8-5-11 0-9 5-12 0c-3 6-11 5-11-2z" fill="#fffdf6" stroke="#14202c" stroke-width="4" stroke-linejoin="round"/><g fill="#14202c">' +
-      face + '</g><ellipse cx="28" cy="55" rx="5" ry="3.5" fill="#ff9d94"/><ellipse cx="72" cy="55" rx="5" ry="3.5" fill="#ff9d94"/></svg>';
-  }
+  const ghost = (kind) => House.svg('0 0 100 100', House.ghost(kind));
 
   // ---------- 保存 ----------
   const KEY = 'obake-puzzle-1';
@@ -63,7 +55,7 @@
     for (const s of ['home', 'stages', 'play']) $(s).hidden = s !== name;
     if (name === 'home') drawHome();
     if (name === 'stages') drawStages();
-    window.scrollTo(0, 0);
+    if (name === 'stages') showRoom(); else window.scrollTo(0, 0);
   }
 
   function drawHome() {
@@ -71,8 +63,8 @@
     for (const l of LEVELS) {
       const b = document.createElement('button'), done = P[l.id].filter((_, i) => store.clear[l.id + i]).length;
       b.className = l.id;
-      b.innerHTML = '<b>' + l.name + '</b><small>' + l.note + '<br>' + done + ' / ' + P[l.id].length + ' クリア</small>';
-      b.onclick = () => { shownLevel = l.id; go('stages'); };
+      b.innerHTML = House.mini(l.id) + '<b>' + l.name + '</b><small>' + l.note + '<br>' + done + ' / ' + P[l.id].length + ' クリア</small>';
+      b.onclick = () => { shownLevel = l.id; focus = -1; go('stages'); };
       $('levels').append(b);
     }
     const g = store.game;
@@ -80,17 +72,31 @@
     if (g) $('resume').textContent = '続きから(' + levelOf(g.level).name + ' ' + (g.index + 1) + ')';
   }
 
+  // ステージの家。下の階が1番で、クリアするたびに上へのぼる
+  const PER = 4; // 1階あたりの部屋の数
+  let focus = -1; // 直前に遊んだ部屋。もどった時にそこを見せる
   function drawStages() {
-    $('stagesTitle').textContent = levelOf(shownLevel).name;
-    $('stageGrid').innerHTML = '';
-    P[shownLevel].forEach((p, i) => {
-      const c = store.clear[shownLevel + i], b = document.createElement('button');
-      b.innerHTML = (i + 1) + '<small>' + (c ? (c.best ? clock(c.best) : 'クリア') : p.n + '×' + p.n) + '</small>';
-      if (c) b.className = c.perfect ? 'perfect' : 'done';
+    const list = P[shownLevel], t = House.THEMES[shownLevel], rows = Math.ceil(list.length / PER), grid = $('stageGrid');
+    const done = list.filter((_, i) => store.clear[shownLevel + i]).length, next = list.findIndex((_, i) => !store.clear[shownLevel + i]);
+    $('stagesTitle').innerHTML = t.house + '<small>' + levelOf(shownLevel).name + '　住んでいるおばけ ' + done + '/' + list.length + '</small>';
+    $('stages').className = 'screen house-' + shownLevel;
+    for (const k of ['wall', 'slab', 'trim']) $('stages').style.setProperty('--h' + k, t[k]);
+    $('roof').innerHTML = House.roof(shownLevel); $('garden').innerHTML = House.garden(shownLevel);
+    grid.innerHTML = '';
+    list.forEach((p, i) => {
+      const c = store.clear[shownLevel + i], b = document.createElement('button'), on = store.game && store.game.level === shownLevel && store.game.index === i;
+      const state = c ? (c.perfect ? 'perfect' : 'done') : i === next ? 'next' : 'dark';
+      b.className = state; b.style.gridRow = rows - Math.floor(i / PER); b.style.gridColumn = i % PER + 1;
+      b.innerHTML = House.room(i, state, t.trim) + (on || state === 'next' ? '<em>' + (on ? '続き' : '次') + '</em>' : '') +
+        (state === 'next' ? '<i>' + ghost(i) + '</i>' : '') + '<span><b>' + (i + 1) + '</b> ' + (c ? (c.best ? clock(c.best) : 'クリア') : p.n + '×' + p.n) + '</span>';
       b.setAttribute('aria-label', (i + 1) + '番 ' + p.n + '×' + p.n + (c ? ' クリア済み' : ''));
-      b.onclick = () => start(shownLevel, i);
-      $('stageGrid').append(b);
+      b.onclick = () => { focus = i; start(shownLevel, i); };
+      grid.append(b);
     });
+  }
+  function showRoom() {
+    const at = focus >= 0 ? focus : Math.max(0, P[shownLevel].findIndex((_, i) => !store.clear[shownLevel + i])), b = $('stageGrid').children[at];
+    b.scrollIntoView({ block: 'center' });
   }
 
   // ---------- パズル ----------
@@ -109,7 +115,7 @@
       memo: saved && saved.memo ? saved.memo.slice() : new Array(n * n).fill(EMPTY), // 仮置きの層
       missed: saved && saved.missed ? saved.missed.slice() : [], // まちがいと分かったマス
     };
-    shownLevel = level; fresh = -1;
+    shownLevel = level; focus = index; fresh = -1;
     memoOn = G.memo.some((q) => q === CROSS || q === GHOST); // 仮置きの途中なら、もしもモードで再開
     build();
     go('play');

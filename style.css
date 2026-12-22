@@ -36,18 +36,30 @@ h2 { font-size: 18px; line-height: 1.3; }
 
 .levels { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .levels button { text-align: left; padding: 14px 16px; line-height: 1.4; }
+.levels button { position: relative; overflow: hidden; } .levels svg { position: absolute; right: 8px; bottom: 0; width: 84px; height: 80px; } .levels .easy svg, .levels .normal svg { width: 52px; height: 50px; right: 6px; top: 4px; bottom: auto; } @media (max-width: 380px) { .levels .easy svg, .levels .normal svg { width: 42px; height: 41px; top: 2px; } } .levels b, .levels small { position: relative; }
 .levels b { display: block; font-size: 20px; }
 .levels small { color: var(--dim); }
 .levels .hard, .levels .oni { grid-column: 1 / -1; }
 .levels .oni { background: #6d2430; }
 .levels .oni small { color: #f3c9c4; }
 
-.stage-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-.stage-grid button { padding: 6px 0; min-height: 58px; line-height: 1.25; }
-.stage-grid small { display: block; font-size: 12px; color: var(--dim); }
-.stage-grid .done { background: var(--wall-2); box-shadow: inset 0 0 0 2px var(--dim); }
-.stage-grid .perfect { background: var(--moon); color: var(--ink); box-shadow: none; }
-.stage-grid .perfect small { color: var(--ink); }
+/* ステージの家。1ステージが1部屋 */
+#stages { padding: 0; gap: 0; max-width: none; background: linear-gradient(#0d1b2c, #1b3a55 60%, #24506a); }
+#stages .top { position: sticky; top: 0; z-index: 5; padding: calc(env(safe-area-inset-top) + 8px) 14px 8px; background: rgba(13, 27, 44, .9); }
+#stagesTitle { text-align: center; } #stagesTitle small { display: block; font-size: 13px; font-weight: 500; color: var(--dim); }
+#house { width: 100%; max-width: 480px; margin: auto auto 0; padding-top: 12px; }
+#roof svg, #garden svg { width: 100%; display: block; } #roof { position: relative; z-index: 1; margin-bottom: -6px; pointer-events: none; }
+#garden { padding-bottom: env(safe-area-inset-bottom); background: linear-gradient(transparent 60%, #29543f 60%); }
+.stage-grid {
+  --row: 112px; margin: 0 3.5%; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: var(--row); border: solid var(--ink); border-width: 0 3px;
+  background: repeating-linear-gradient(var(--hwall) 0 calc(var(--row) - 10px), var(--ink) 0 calc(var(--row) - 8px), var(--hslab) 0 calc(var(--row) - 2px), var(--ink) 0 var(--row));
+}
+.stage-grid button { position: relative; background: none; border-radius: 0; padding: 4px 3px 12px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.stage-grid svg { width: 100%; height: 76px; display: block; overflow: visible; }
+.stage-grid span { font-size: 12px; line-height: 20px; white-space: nowrap; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; } .stage-grid b { font-size: 15px; }
+.stage-grid em { position: absolute; top: 0; right: 2px; z-index: 2; background: var(--red); color: var(--ink); font: 700 13px/22px inherit; font-style: normal; font-size: 13px; font-weight: 700; line-height: 22px; padding: 0 8px; border-radius: 11px; }
+.stage-grid i { position: absolute; left: 2px; bottom: 30px; width: 40px; height: 40px; animation: float 1.6s ease-in-out infinite; } .stage-grid i svg { height: 40px; }
+.stage-grid .next > svg { filter: drop-shadow(0 0 7px #ffd766); }
 
 #play { height: 100dvh; min-height: 460px; gap: 10px; padding-bottom: calc(env(safe-area-inset-bottom) + 12px); }
 .head { flex: 1; text-align: center; }

@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="おばけのお部屋">
-<link rel="stylesheet" href="style.css?v=db6221b3">
+<link rel="stylesheet" href="style.css?v=3d65ca2d">
 </head>
 <body>
 
@@ -29,7 +29,11 @@
 
 <main id="stages" class="screen" hidden>
   <div class="top"><button class="round" data-go="home" aria-label="もどる">←</button><h2 id="stagesTitle"></h2><span class="spacer"></span></div>
-  <div class="stage-grid" id="stageGrid"></div>
+  <div id="house">
+    <div id="roof"></div>
+    <div class="stage-grid" id="stageGrid"></div>
+    <div id="garden"></div>
+  </div>
 </main>
 
 <main id="play" class="screen" hidden>
@@ -87,9 +91,10 @@
   <button class="quiet" id="resultSub">一覧へ</button>
 </dialog>
 
-<script src="engine.js?v=db6221b3"></script>
-<script src="puzzles.js?v=db6221b3"></script>
-<script src="game.js?v=db6221b3"></script>
+<script src="engine.js?v=3d65ca2d"></script>
+<script src="puzzles.js?v=3d65ca2d"></script>
+<script src="house.js?v=3d65ca2d"></script>
+<script src="game.js?v=3d65ca2d"></script>
 <script>if (location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>
