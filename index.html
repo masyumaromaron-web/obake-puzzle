@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#14263a">
+<title>おばけのおへや</title>
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="おばけのおへや">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="home" class="screen">
+  <div class="top"><span></span><button class="round" data-open="settings" aria-label="せってい">⚙︎</button></div>
+  <div class="hero">
+    <div class="ghost-big" id="heroGhost"></div>
+    <h1>おばけのおへや</h1>
+    <p>てれやな おばけを、ひとりずつ おへやへ。</p>
+  </div>
+  <button class="primary" id="resume" hidden></button>
+  <div class="levels" id="levels"></div>
+  <button class="quiet" data-open="rules">あそびかた</button>
+</main>
+
+<main id="stages" class="screen" hidden>
+  <div class="top"><button class="round" data-go="home" aria-label="もどる">←</button><h2 id="stagesTitle"></h2><span class="spacer"></span></div>
+  <div class="stage-grid" id="stageGrid"></div>
+</main>
+
+<main id="play" class="screen" hidden>
+  <div class="top"><button class="round" id="toStages" aria-label="もどる">←</button><h2 id="playTitle"></h2><button class="round" data-open="settings" aria-label="せってい">⚙︎</button></div>
+  <div class="status"><span id="count"></span><span id="hearts"></span><span id="clock"></span></div>
+  <div id="board" role="group" aria-label="パズル"></div>
+  <div class="hint" id="hintBox" role="status"><p id="hintText"></p><button id="hintDo">やってみる</button></div>
+  <div class="tools">
+    <div class="switch">
+      <button id="toolX" aria-pressed="true"><b>×</b>しるし</button>
+      <button id="toolG" aria-pressed="false"><i id="toolGhost"></i>おばけ</button>
+    </div>
+    <button id="undo">もどす</button>
+    <button id="hint">ヒント</button>
+  </div>
+</main>
+
+<dialog id="rules">
+  <h2>あそびかた</h2>
+  <ol>
+    <li><b>1つの おへやに 1ぴき。</b>おなじ色の かたまりが 1つの おへや。</li>
+    <li><b>よこも たても 1れつに 1ぴき。</b></li>
+    <li><b>となりは はずかしい。</b>ななめでも、くっつくのは だめ。</li>
+  </ol>
+  <p>1かい タップで ×じるし。<br>すばやく 2かい タップで おばけを おく。<br>ゆびで なぞると × を まとめて つけられるよ。</p>
+  <button class="primary" data-close>わかった</button>
+</dialog>
+
+<dialog id="settings">
+  <h2>せってい</h2>
+  <label><span>おと</span><input type="checkbox" data-set="sound"></label>
+  <label><span>おけない マスに じどうで ×</span><input type="checkbox" data-set="auto"></label>
+  <label><span>まちがえても おわらない<small>ハートが へらなくなります</small></span><input type="checkbox" data-set="gentle"></label>
+  <button class="primary" data-close>とじる</button>
+</dialog>
+
+<dialog id="result">
+  <div class="ghost-big" id="resultGhost"></div>
+  <h2 id="resultTitle"></h2>
+  <p id="resultText"></p>
+  <button class="primary" id="resultMain"></button>
+  <button class="quiet" id="resultSub">いちらんへ</button>
+</dialog>
+
+<script src="engine.js"></script>
+<script src="puzzles.js"></script>
+<script src="game.js"></script>
+<script>if (location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>

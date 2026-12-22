@@ -1,0 +1,338 @@
+(function () {
+  'use strict';
+  const E = window.Engine, P = window.PUZZLES;
+  const $ = (id) => document.getElementById(id);
+  const LEVELS = [
+    { id: 'easy', name: 'やさしい', note: 'はじめての人に' },
+    { id: 'normal', name: 'ふつう', note: '7×7' },
+    { id: 'hard', name: 'むずかしい', note: '9×9' },
+    { id: 'oni', name: 'おに', note: '10×10 から 12×12' },
+  ];
+  const ROOMS = ['#f2a7a0', '#8ec9e8', '#f6d56b', '#9fd39a', '#c9a9e6', '#f3f0e6', '#e59a4f', '#5fb3a6', '#b9b4a6', '#e58fc0', '#7f9be0', '#c3dc5a'];
+  const EMPTY = 0, CROSS = 1, GHOST = 2, AUTO = 3;
+
+  // ---------- 絵 ----------
+  function ghost(kind) {
+    const face = [
+      '<circle cx="38" cy="44" r="5"/><circle cx="62" cy="44" r="5"/><ellipse cx="50" cy="57" rx="5" ry="6"/>',
+      '<path d="M32 45q6-7 12 0M56 45q6-7 12 0M43 55q7 8 14 0" fill="none" stroke="#14202c" stroke-width="4" stroke-linecap="round"/>',
+      '<circle cx="38" cy="44" r="5"/><path d="M56 45h12M45 57h10" fill="none" stroke="#14202c" stroke-width="4" stroke-linecap="round"/>',
+    ][kind % 3];
+    return '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M16 84V46C16 25 31 10 50 10s34 15 34 36v38c0 7-8 8-11 2-3-5-9-5-12 0s-8 5-11 0-8-5-11 0-9 5-12 0c-3 6-11 5-11-2z" fill="#fffdf6" stroke="#14202c" stroke-width="4" stroke-linejoin="round"/><g fill="#14202c">' +
+      face + '</g><ellipse cx="28" cy="55" rx="5" ry="3.5" fill="#ff9d94"/><ellipse cx="72" cy="55" rx="5" ry="3.5" fill="#ff9d94"/></svg>';
+  }
+
+  // ---------- 保存 ----------
+  const KEY = 'obake-puzzle-1';
+  const store = { clear: {}, set: { sound: true, auto: true, gentle: false }, game: null, seenRules: false };
+  try {
+    const old = JSON.parse(localStorage.getItem(KEY) || '{}');
+    Object.assign(store, old, { set: Object.assign(store.set, old.set) });
+  } catch (e) { /* こわれていたら最初から */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* 保存できなくても遊べる */ } };
+
+  // ---------- 音 ----------
+  let audio;
+  function beep(notes) {
+    if (!store.set.sound) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      audio.resume();
+      notes.forEach(([f, at, len]) => {
+        const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+        o.type = 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+        o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
+      });
+    } catch (e) { /* 音が出なくても続ける */ }
+  }
+  const SE = {
+    mark: () => beep([[420, 0, 0.05]]),
+    ghost: () => beep([[520, 0, 0.12], [780, 0.08, 0.2]]),
+    miss: () => beep([[200, 0, 0.18], [150, 0.12, 0.25]]),
+    win: () => beep([[523, 0, 0.18], [659, 0.12, 0.18], [784, 0.24, 0.18], [1046, 0.36, 0.45]]),
+  };
+
+  // ---------- 画面の切りかえ ----------
+  const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  const levelOf = (id) => LEVELS.find((l) => l.id === id);
+  let screen = 'home', shownLevel = 'easy';
+  function go(name) {
+    keep();
+    screen = name;
+    for (const s of ['home', 'stages', 'play']) $(s).hidden = s !== name;
+    if (name === 'home') drawHome();
+    if (name === 'stages') drawStages();
+    window.scrollTo(0, 0);
+  }
+
+  function drawHome() {
+    $('levels').innerHTML = '';
+    for (const l of LEVELS) {
+      const b = document.createElement('button'), done = P[l.id].filter((_, i) => store.clear[l.id + i]).length;
+      b.className = l.id;
+      b.innerHTML = '<b>' + l.name + '</b><small>' + l.note + '<br>' + done + ' / ' + P[l.id].length + ' クリア</small>';
+      b.onclick = () => { shownLevel = l.id; go('stages'); };
+      $('levels').append(b);
+    }
+    const g = store.game;
+    $('resume').hidden = !g;
+    if (g) $('resume').textContent = 'つづきから(' + levelOf(g.level).name + ' ' + (g.index + 1) + ')';
+  }
+
+  function drawStages() {
+    $('stagesTitle').textContent = levelOf(shownLevel).name;
+    $('stageGrid').innerHTML = '';
+    P[shownLevel].forEach((p, i) => {
+      const c = store.clear[shownLevel + i], b = document.createElement('button');
+      b.innerHTML = (i + 1) + '<small>' + (c ? (c.best ? clock(c.best) : 'クリア') : p.n + '×' + p.n) + '</small>';
+      if (c) b.className = c.perfect ? 'perfect' : 'done';
+      b.setAttribute('aria-label', (i + 1) + 'ばん ' + p.n + '×' + p.n + (c ? ' クリアずみ' : ''));
+      b.onclick = () => start(shownLevel, i);
+      $('stageGrid').append(b);
+    });
+  }
+
+  // ---------- パズル ----------
+  let G = null, cells = [], tool = CROSS, hint = null, tick = null;
+
+  function start(level, index, saved) {
+    const p = P[level][index], n = p.n, reg = [...p.r].map((ch) => parseInt(ch, 36));
+    const ans = E.solutions(n, reg, 1)[0];
+    G = {
+      level, index, n, reg, ans: new Set(ans.map((c, r) => r * n + c)), units: E.makeUnits(n, reg),
+      marks: saved ? saved.marks.slice() : new Array(n * n).fill(EMPTY),
+      hearts: saved ? saved.hearts : 3, misses: saved ? saved.misses : 0, hints: saved ? saved.hints : 0,
+      time: saved ? saved.time : 0, undo: [], over: false,
+    };
+    shownLevel = level;
+    build();
+    go('play');
+    clearHint();
+    draw();
+    clearInterval(tick);
+    tick = setInterval(() => {
+      if (G.over || screen !== 'play' || document.hidden || document.querySelector('dialog[open]')) return;
+      G.time++; $('clock').textContent = clock(G.time);
+      if (G.time % 5 === 0) keep();
+    }, 1000);
+  }
+
+  function keep() {
+    if (G && !G.over) {
+      store.game = { level: G.level, index: G.index, marks: G.marks, hearts: G.hearts, misses: G.misses, hints: G.hints, time: G.time };
+    }
+    save();
+  }
+
+  function build() {
+    const { n, reg } = G, board = $('board');
+    board.innerHTML = '';
+    board.style.gridTemplate = 'repeat(' + n + ', 1fr) / repeat(' + n + ', 1fr)';
+    cells = reg.map((g, i) => {
+      const b = document.createElement('button');
+      b.className = 'cell'; b.dataset.i = i; b.tabIndex = i ? -1 : 0;
+      b.style.setProperty('--room', ROOMS[g]);
+      const edge = (j) => (reg[j] === g ? '1px' : '3px');
+      if (i % n < n - 1) b.style.borderRightWidth = edge(i + 1);
+      if (i < n * (n - 1)) b.style.borderBottomWidth = edge(i + n);
+      board.append(b);
+      return b;
+    });
+  }
+
+  function draw() {
+    const { n, marks } = G;
+    $('playTitle').textContent = levelOf(G.level).name + ' ' + (G.index + 1);
+    $('board').style.setProperty('--size', $('board').clientWidth / n + 'px');
+    marks.forEach((m, i) => {
+      const b = cells[i];
+      b.classList.toggle('x', m === CROSS);
+      b.classList.toggle('auto', m === AUTO);
+      if ((m === GHOST) !== !!b.firstChild) b.innerHTML = m === GHOST ? ghost(G.reg[i]) : '';
+      b.classList.toggle('lit', !!hint && hint.lit.includes(i));
+      b.classList.toggle('goal', !!hint && hint.goal.includes(i));
+      b.setAttribute('aria-label', (Math.floor(i / n) + 1) + 'ぎょう ' + (i % n + 1) + 'れつ へや' + (G.reg[i] + 1) + ' ' + ['から', 'ばつ', 'おばけ', 'ばつ'][m]);
+    });
+    $('board').classList.toggle('hinting', !!hint);
+    $('count').textContent = 'おばけ ' + marks.filter((m) => m === GHOST).length + '/' + n;
+    $('hearts').textContent = store.set.gentle ? '' : '♥'.repeat(G.hearts) + '♡'.repeat(3 - G.hearts);
+    $('hearts').setAttribute('aria-label', 'のこり ' + G.hearts);
+    $('clock').textContent = clock(G.time);
+    $('undo').disabled = !G.undo.length;
+    $('toolX').setAttribute('aria-pressed', tool === CROSS);
+    $('toolG').setAttribute('aria-pressed', tool === GHOST);
+  }
+
+  const remember = () => { G.undo.push(G.marks.slice()); if (G.undo.length > 100) G.undo.shift(); };
+
+  function place(i) {
+    if (G.over || G.marks[i] === GHOST) return;
+    if (!G.ans.has(i)) return miss(i);
+    G.marks[i] = GHOST;
+    if (store.set.auto) G.marks.forEach((m, j) => { if (m === EMPTY && E.clash(G.n, G.reg, i, j)) G.marks[j] = AUTO; });
+    // まちがいのない配置は取り消す必要がないので、「もどす」は × だけに効かせる
+    G.undo = [];
+    draw();
+    if (G.marks.filter((m) => m === GHOST).length === G.n) win(); else { SE.ghost(); keep(); }
+  }
+
+  function miss(i) {
+    G.misses++;
+    if (!store.set.gentle) G.hearts--;
+    G.marks[i] = CROSS;
+    // 取り消しても、まちがいと分かった × は残す
+    G.undo.forEach((u) => { u[i] = CROSS; });
+    SE.miss();
+    draw();
+    const b = cells[i];
+    b.classList.add('miss'); setTimeout(() => b.classList.remove('miss'), 450);
+    if (G.hearts <= 0 && !store.set.gentle) lose(); else keep();
+  }
+
+  function win() {
+    G.over = true;
+    const key = G.level + G.index, old = store.clear[key] || {}, perfect = !G.misses && !G.hints;
+    const record = !G.hints && (!old.best || G.time < old.best);
+    store.clear[key] = { best: record ? Math.max(1, G.time) : old.best || 0, perfect: perfect || !!old.perfect };
+    store.game = null; save(); SE.win();
+    const last = G.index + 1 >= P[G.level].length;
+    finish(perfect ? 'かんぺき！' : 'クリア！',
+      'タイム ' + clock(G.time) + (record && old.best ? '(じこベスト！)' : '') + (G.hints ? '　ヒント ' + G.hints + 'かい' : ''),
+      last ? 'ホームへ' : 'つぎの もんだい', () => (last ? go('home') : start(G.level, G.index + 1)), 1);
+  }
+
+  function lose() {
+    G.over = true; store.game = null; save();
+    finish('おばけが にげちゃった', 'まちがいが 3かいに なりました。', 'もういちど', () => start(G.level, G.index), 0);
+  }
+
+  function finish(title, text, label, next, face) {
+    $('resultGhost').innerHTML = ghost(face);
+    $('resultTitle').textContent = title; $('resultText').textContent = text; $('resultMain').textContent = label;
+    $('resultMain').onclick = () => { $('result').close(); next(); };
+    setTimeout(() => $('result').showModal(), 550);
+  }
+
+  // ---------- ヒント ----------
+  const UNIT = { room: 'おへや', row: 'よこの れつ', col: 'たての れつ' };
+  function clearHint() { hint = null; $('hintBox').classList.remove('on'); }
+
+  function showHint() {
+    if (G.over) return;
+    if (hint) { clearHint(); draw(); return; }
+    const { n, reg, marks, units } = G;
+    const wrong = marks.findIndex((m, i) => m === CROSS && G.ans.has(i));
+    let text, lit = [], goal, act;
+    if (wrong >= 0) {
+      text = 'この × は ちがうみたい。けして みよう。';
+      goal = [wrong]; act = () => { remember(); G.marks[wrong] = EMPTY; };
+    } else {
+      const cand = new Uint8Array(n * n).fill(1), placed = new Set();
+      marks.forEach((m, i) => { if (m === GHOST) E.put(n, reg, cand, placed, i); });
+      marks.forEach((m, i) => { if (m === CROSS || m === AUTO) cand[i] = 0; });
+      const s = E.nextStep(n, reg, units, cand, placed);
+      if (!s) return;
+      if (s.kind === 'single') {
+        text = 'この ' + UNIT[s.unit.type] + 'は、おけるところが ここだけ。';
+        lit = s.unit.cells; goal = [s.place]; act = () => place(s.place);
+      } else {
+        goal = s.remove; act = () => { remember(); s.remove.forEach((i) => { G.marks[i] = CROSS; }); SE.mark(); };
+        if (s.kind === 'blocks') {
+          text = 'しろわくに おくと、ひかっている ' + UNIT[s.unit.type] + 'に おけなくなる。だから ×。';
+          lit = s.because;
+        } else if (s.kind === 'group') {
+          const line = s.axis === 'row' ? 'よこ' : 'たて';
+          text = s.inside
+            ? line + s.k + 'れつぶんの おばけは、ひかっている ' + s.k + 'つの おへやに はいる。だから しろわくは ×。'
+            : 'ひかっている ' + s.k + 'つの おへやだけで、' + line + s.k + 'れつを つかいきる。だから しろわくは ×。';
+          lit = s.because;
+        } else {
+          text = 'しろわくに おいて すすめると、ひかっている ' + UNIT[s.unit.type] + 'に おけなくなる。だから ×。';
+          lit = s.unit.cells;
+        }
+      }
+    }
+    G.hints++;
+    hint = { lit, goal, act };
+    $('hintText').textContent = text;
+    $('hintBox').classList.add('on');
+    draw(); keep();
+  }
+
+  // ---------- そうさ ----------
+  let paint = null, last = { i: -1, at: 0 };
+  const cellAt = (e) => {
+    const el = document.elementFromPoint(e.clientX, e.clientY), c = el && el.closest('.cell');
+    return c ? +c.dataset.i : -1;
+  };
+  function cross(i) {
+    if (G.marks[i] === GHOST) return;
+    remember();
+    G.marks[i] = G.marks[i] === EMPTY ? CROSS : EMPTY;
+    SE.mark(); draw(); keep();
+  }
+  $('board').addEventListener('pointerdown', (e) => {
+    const i = cellAt(e);
+    if (i < 0 || !G || G.over || (e.pointerType === 'mouse' && e.button)) return;
+    e.preventDefault();
+    if (hint) { clearHint(); draw(); }
+    const twice = last.i === i && e.timeStamp - last.at < 350;
+    last = { i: twice ? -1 : i, at: e.timeStamp };
+    if (tool === GHOST) return place(i);
+    if (twice) {
+      // 1回目のタップで変わった印を元に戻してから置く
+      if (G.marks[i] !== GHOST && G.undo.length) G.marks = G.undo.pop();
+      return place(i);
+    }
+    if (G.marks[i] === GHOST) return;
+    cross(i);
+    paint = { to: G.marks[i], from: i };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!paint) return;
+    const i = cellAt(e);
+    if (i < 0 || i === paint.from) return;
+    paint.from = i; last.i = -1;
+    const m = G.marks[i];
+    if (paint.to === CROSS ? m === EMPTY : m === CROSS || m === AUTO) { G.marks[i] = paint.to; SE.mark(); draw(); }
+  });
+  const endPaint = () => { if (paint) { paint = null; keep(); } };
+  window.addEventListener('pointerup', endPaint);
+  window.addEventListener('pointercancel', endPaint);
+  $('board').addEventListener('keydown', (e) => {
+    const i = +e.target.dataset.i, n = G.n;
+    const to = { ArrowUp: i - n, ArrowDown: i + n, ArrowLeft: i % n ? i - 1 : -1, ArrowRight: i % n < n - 1 ? i + 1 : -1 }[e.key];
+    if (to !== undefined) { e.preventDefault(); if (cells[to]) cells[to].focus(); return; }
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (G.over || e.repeat) return;
+      if (hint) clearHint();
+      if (tool === GHOST) place(i); else cross(i);
+    }
+  });
+
+  $('toolX').onclick = () => { tool = CROSS; draw(); };
+  $('toolG').onclick = () => { tool = GHOST; draw(); };
+  $('undo').onclick = () => { if (G.undo.length && !G.over) { clearHint(); G.marks = G.undo.pop(); draw(); keep(); } };
+  $('hint').onclick = showHint;
+  $('hintDo').onclick = () => { const h = hint; clearHint(); if (h) h.act(); draw(); keep(); };
+  $('toStages').onclick = () => go('stages');
+  $('resume').onclick = () => { const g = store.game; start(g.level, g.index, g); };
+  $('resultSub').onclick = () => { $('result').close(); go('stages'); };
+  $('result').addEventListener('cancel', (e) => e.preventDefault());
+  document.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => go(b.dataset.go); });
+  document.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => $(b.dataset.open).showModal(); });
+  document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
+  document.querySelectorAll('[data-set]').forEach((b) => {
+    b.checked = store.set[b.dataset.set];
+    b.onchange = () => { store.set[b.dataset.set] = b.checked; save(); if (G && screen === 'play') draw(); };
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
+  window.addEventListener('resize', () => { if (screen === 'play') draw(); });
+
+  $('heroGhost').innerHTML = ghost(1);
+  $('toolGhost').innerHTML = ghost(0);
+  go('home');
+  if (!store.seenRules) { store.seenRules = true; save(); $('rules').showModal(); }
+})();
