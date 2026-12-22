@@ -22,9 +22,12 @@
       face + '</g><ellipse cx="28" cy="55" rx="5" ry="3.5" fill="#ff9d94"/><ellipse cx="72" cy="55" rx="5" ry="3.5" fill="#ff9d94"/></svg>';
   }
 
+  // お化けが消えたあとに残る人魂
+  const FLAME = '<svg class="flame" viewBox="0 0 100 100" aria-hidden="true"><path d="M58 8c4 16 24 26 24 50 0 19-14 32-32 32S18 77 18 59c0-14 9-22 15-31 2 6 4 9 8 11 1-13 7-23 17-31z" fill="#58c9f3" stroke="#14202c" stroke-width="5" stroke-linejoin="round"/><path d="M52 44c3 8 13 13 13 25 0 9-7 14-15 14s-15-5-15-14c0-7 4-11 8-15 1 3 2 4 4 5 0-6 2-11 5-15z" fill="#f2fdff"/></svg>';
+
   // ---------- 保存 ----------
   const KEY = 'obake-puzzle-1';
-  const store = { clear: {}, set: { sound: true, auto: true, gentle: false }, game: null, seenRules: false };
+  const store = { clear: {}, set: { sound: true, auto: true, gentle: false, hold: false }, game: null, seenRules: false };
   try {
     const old = JSON.parse(localStorage.getItem(KEY) || '{}');
     Object.assign(store, old, { set: Object.assign(store.set, old.set) });
@@ -95,6 +98,8 @@
 
   // ---------- パズル ----------
   let G = null, cells = [], tool = CROSS, hint = null, tick = null;
+  let memoOn = false; // 「もしも」モード中か
+  let fresh = -1; // いま見つけたばかりのマス(消える演出を1回だけ出す)
 
   function start(level, index, saved) {
     const p = P[level][index], n = p.n, reg = [...p.r].map((ch) => parseInt(ch, 36));
@@ -104,8 +109,10 @@
       marks: saved ? saved.marks.slice() : new Array(n * n).fill(EMPTY),
       hearts: saved ? saved.hearts : 3, misses: saved ? saved.misses : 0, hints: saved ? saved.hints : 0,
       time: saved ? saved.time : 0, undo: [], over: false,
+      memo: saved && saved.memo ? saved.memo.slice() : new Array(n * n).fill(EMPTY), // 仮置きの層
+      missed: saved && saved.missed ? saved.missed.slice() : [], // まちがいと分かったマス
     };
-    shownLevel = level;
+    shownLevel = level; memoOn = false; fresh = -1;
     build();
     go('play');
     clearHint();
@@ -120,7 +127,7 @@
 
   function keep() {
     if (G && !G.over) {
-      store.game = { level: G.level, index: G.index, marks: G.marks, hearts: G.hearts, misses: G.misses, hints: G.hints, time: G.time };
+      store.game = { level: G.level, index: G.index, marks: G.marks, hearts: G.hearts, misses: G.misses, hints: G.hints, time: G.time, memo: G.memo, missed: G.missed };
     }
     save();
   }
@@ -142,47 +149,94 @@
   }
 
   function draw() {
-    const { n, marks } = G;
+    memoAuto();
+    const { n, marks, memo } = G;
     $('playTitle').textContent = levelOf(G.level).name + ' ' + (G.index + 1);
     $('board').style.setProperty('--size', $('board').clientWidth / n + 'px');
     marks.forEach((m, i) => {
-      const b = cells[i];
+      const b = cells[i], q = m === EMPTY ? memo[i] : EMPTY;
       b.classList.toggle('x', m === CROSS);
       b.classList.toggle('auto', m === AUTO);
-      if ((m === GHOST) !== !!b.firstChild) b.innerHTML = m === GHOST ? ghost(G.reg[i]) : '';
-      b.classList.toggle('lit', !!hint && hint.lit.includes(i));
+      b.classList.toggle('memo-x', q === CROSS || q === AUTO);
+      const look = m === GHOST ? (G.won ? 'won' : 'found') : q === GHOST ? 'memo' : '';
+      if ((b.dataset.look || '') !== look) {
+        b.dataset.look = look;
+        b.innerHTML = look === 'found' ? FLAME + (i === fresh ? ghost(G.reg[i]) : '') : look ? ghost(G.reg[i]) : '';
+        b.classList.toggle('leaving', look === 'found' && i === fresh);
+      }
+      const num = hint && hint.steps ? hint.steps.indexOf(i) + 1 : 0;
+      if (num) b.dataset.num = num; else delete b.dataset.num;
+      b.classList.toggle('lit', !!hint && (hint.lit.includes(i) || num > 0));
       b.classList.toggle('goal', !!hint && hint.goal.includes(i));
-      b.setAttribute('aria-label', (Math.floor(i / n) + 1) + 'ぎょう ' + (i % n + 1) + 'れつ へや' + (G.reg[i] + 1) + ' ' + ['から', 'ばつ', 'おばけ', 'ばつ'][m]);
+      b.setAttribute('aria-label', (Math.floor(i / n) + 1) + 'ぎょう ' + (i % n + 1) + 'れつ へや' + (G.reg[i] + 1) + ' ' +
+        (q ? 'もしも ' + ['', 'ばつ', 'おばけ', 'ばつ'][q] : ['から', 'ばつ', 'おばけ', 'ばつ'][m]));
     });
+    fresh = -1;
     $('board').classList.toggle('hinting', !!hint);
+    $('board').classList.toggle('memo-on', memoOn);
     $('count').textContent = 'おばけ ' + marks.filter((m) => m === GHOST).length + '/' + n;
     $('hearts').textContent = store.set.gentle ? '' : '♥'.repeat(G.hearts) + '♡'.repeat(3 - G.hearts);
     $('hearts').setAttribute('aria-label', 'のこり ' + G.hearts);
     $('clock').textContent = clock(G.time);
+    const anyMemo = memo.some((q) => q === CROSS || q === GHOST);
+    $('hintBox').hidden = !hint;
+    $('memoBar').hidden = !!hint || !(memoOn || anyMemo);
+    $('memoClear').disabled = $('memoFix').disabled = !anyMemo;
     $('undo').disabled = !G.undo.length;
+    $('wipe').disabled = !marks.some(wipable);
     $('toolX').setAttribute('aria-pressed', tool === CROSS);
     $('toolG').setAttribute('aria-pressed', tool === GHOST);
+    $('memo').setAttribute('aria-pressed', memoOn);
   }
 
-  const remember = () => { G.undo.push(G.marks.slice()); if (G.undo.length > 100) G.undo.shift(); };
+  const wipable = (m, i) => m === CROSS && !G.missed.includes(i);
+  const remember = () => { G.undo.push({ marks: G.marks.slice(), memo: G.memo.slice() }); if (G.undo.length > 100) G.undo.shift(); };
+  const back = () => { const u = G.undo.pop(); G.marks = u.marks; G.memo = u.memo; };
 
+  // ---------- もしも(仮置き) ----------
+  // 仮の × は、残っている仮のお化けから毎回つけ直す
+  function memoAuto() {
+    const { memo, marks, n, reg } = G;
+    memo.forEach((q, j) => { if (q === AUTO || marks[j] !== EMPTY) memo[j] = EMPTY; });
+    if (!store.set.auto) return;
+    memo.forEach((q, i) => { if (q === GHOST) memo.forEach((r, j) => { if (r === EMPTY && marks[j] === EMPTY && E.clash(n, reg, i, j)) memo[j] = AUTO; }); });
+  }
+  function placeMemo(i) {
+    if (G.over || G.marks[i] !== EMPTY) return;
+    remember();
+    G.memo[i] = G.memo[i] === GHOST ? EMPTY : GHOST;
+    SE.mark(); draw(); keep();
+  }
+  function clearMemo() { remember(); G.memo.fill(EMPTY); memoOn = false; draw(); keep(); }
+  function fixMemo() {
+    const memo = G.memo.slice();
+    remember();
+    G.memo.fill(EMPTY); memoOn = false;
+    // まちがいが出たら、そこで止める。仮の × も、まちがった前提かもしれないので残さない
+    const ok = memo.every((q, i) => q !== GHOST || place(i));
+    if (ok && !G.over) memo.forEach((q, i) => { if (q === CROSS && G.marks[i] === EMPTY) G.marks[i] = CROSS; });
+    draw(); keep();
+  }
+
+  /** 本当に置く。合っていれば true。 */
   function place(i) {
-    if (G.over || G.marks[i] === GHOST) return;
-    if (!G.ans.has(i)) return miss(i);
-    G.marks[i] = GHOST;
+    if (G.over || G.marks[i] === GHOST) return false;
+    if (!G.ans.has(i)) { miss(i); return false; }
+    G.marks[i] = GHOST; fresh = i;
     if (store.set.auto) G.marks.forEach((m, j) => { if (m === EMPTY && E.clash(G.n, G.reg, i, j)) G.marks[j] = AUTO; });
     // まちがいのない配置は取り消す必要がないので、「もどす」は × だけに効かせる
     G.undo = [];
     draw();
     if (G.marks.filter((m) => m === GHOST).length === G.n) win(); else { SE.ghost(); keep(); }
+    return true;
   }
 
   function miss(i) {
     G.misses++;
     if (!store.set.gentle) G.hearts--;
-    G.marks[i] = CROSS;
+    G.marks[i] = CROSS; G.missed.push(i);
     // 取り消しても、まちがいと分かった × は残す
-    G.undo.forEach((u) => { u[i] = CROSS; });
+    G.undo.forEach((u) => { u.marks[i] = CROSS; });
     SE.miss();
     draw();
     const b = cells[i];
@@ -196,34 +250,39 @@
     const record = !G.hints && (!old.best || G.time < old.best);
     store.clear[key] = { best: record ? Math.max(1, G.time) : old.best || 0, perfect: perfect || !!old.perfect };
     store.game = null; save(); SE.win();
+    // さいごの1ぴきが消えたら、みんなで出てくる
+    const now = G; setTimeout(() => { if (G === now) { G.won = true; draw(); } }, reduced ? 0 : 1000);
     const last = G.index + 1 >= P[G.level].length;
     finish(perfect ? 'かんぺき！' : 'クリア！',
       'タイム ' + clock(G.time) + (record && old.best ? '(じこベスト！)' : '') + (G.hints ? '　ヒント ' + G.hints + 'かい' : ''),
-      last ? 'ホームへ' : 'つぎの もんだい', () => (last ? go('home') : start(G.level, G.index + 1)), 1);
+      last ? 'ホームへ' : 'つぎの もんだい', () => (last ? go('home') : start(G.level, G.index + 1)), 1, reduced ? 550 : 1900);
   }
 
   function lose() {
     G.over = true; store.game = null; save();
-    finish('おばけが にげちゃった', 'まちがいが 3かいに なりました。', 'もういちど', () => start(G.level, G.index), 0);
+    finish('おばけが にげちゃった', 'まちがいが 3かいに なりました。', 'もういちど', () => start(G.level, G.index), 0, 550);
   }
 
-  function finish(title, text, label, next, face) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function finish(title, text, label, next, face, wait) {
+    const now = G;
     $('resultGhost').innerHTML = ghost(face);
     $('resultTitle').textContent = title; $('resultText').textContent = text; $('resultMain').textContent = label;
     $('resultMain').onclick = () => { $('result').close(); next(); };
-    setTimeout(() => $('result').showModal(), 550);
+    // 待っている間にほかの画面へ移っていたら出さない
+    setTimeout(() => { if (G === now && screen === 'play') $('result').showModal(); }, wait);
   }
 
   // ---------- ヒント ----------
   const UNIT = { room: 'おへや', row: 'よこの れつ', col: 'たての れつ' };
-  function clearHint() { hint = null; $('hintBox').classList.remove('on'); }
+  function clearHint() { hint = null; }
 
   function showHint() {
     if (G.over) return;
     if (hint) { clearHint(); draw(); return; }
     const { n, reg, marks, units } = G;
     const wrong = marks.findIndex((m, i) => m === CROSS && G.ans.has(i));
-    let text, lit = [], goal, act;
+    let text, lit = [], goal, act, steps = null;
     if (wrong >= 0) {
       text = 'この × は ちがうみたい。けして みよう。';
       goal = [wrong]; act = () => { remember(); G.marks[wrong] = EMPTY; };
@@ -248,58 +307,85 @@
             : 'ひかっている ' + s.k + 'つの おへやだけで、' + line + s.k + 'れつを つかいきる。だから しろわくは ×。';
           lit = s.because;
         } else {
-          text = 'しろわくに おいて すすめると、ひかっている ' + UNIT[s.unit.type] + 'に おけなくなる。だから ×。';
-          lit = s.unit.cells;
+          steps = s.because; lit = s.unit.cells;
+          const rest = steps.slice(1).map((_, k) => k + 2);
+          text = 'もし 1に おくと、' +
+            (rest.length ? rest.join('→') + 'の じゅんに おばけの ばしょが きまって、' : '') +
+            'ひかっている ' + UNIT[s.unit.type] + 'に おけなくなる。だから 1は ×。';
         }
       }
     }
     G.hints++;
-    hint = { lit, goal, act };
+    hint = { lit, goal, act, steps };
     $('hintText').textContent = text;
-    $('hintBox').classList.add('on');
     draw(); keep();
   }
 
   // ---------- そうさ ----------
-  let paint = null, last = { i: -1, at: 0 };
+  let paint = null, held = null, last = { i: -1, at: 0, changed: false };
   const cellAt = (e) => {
     const el = document.elementFromPoint(e.clientX, e.clientY), c = el && el.closest('.cell');
     return c ? +c.dataset.i : -1;
   };
+  /** × をつける・消す。何か変わったら true。 */
   function cross(i) {
-    if (G.marks[i] === GHOST) return;
+    if (G.marks[i] === GHOST || (memoOn && G.marks[i] !== EMPTY)) return false;
     remember();
-    G.marks[i] = G.marks[i] === EMPTY ? CROSS : EMPTY;
+    if (memoOn) {
+      G.memo[i] = G.memo[i] === EMPTY ? CROSS : EMPTY;
+    } else { G.marks[i] = G.marks[i] === EMPTY ? CROSS : EMPTY; G.memo[i] = EMPTY; }
     SE.mark(); draw(); keep();
+    return true;
   }
+  const put = (i) => (memoOn ? placeMemo(i) : place(i));
+  const layer = () => (memoOn ? G.memo : G.marks);
+  const startPaint = (i) => { if (cross(i)) paint = { to: layer()[i], from: i }; };
+  function dropHold() { if (held) { clearTimeout(held.timer); cells[held.i].classList.remove('holding'); held = null; } }
+
   $('board').addEventListener('pointerdown', (e) => {
     const i = cellAt(e);
-    if (i < 0 || !G || G.over || (e.pointerType === 'mouse' && e.button)) return;
+    if (i < 0 || !G || G.over || e.isPrimary === false || (e.pointerType === 'mouse' && e.button)) return;
     e.preventDefault();
     if (hint) { clearHint(); draw(); }
-    const twice = last.i === i && e.timeStamp - last.at < 350;
-    last = { i: twice ? -1 : i, at: e.timeStamp };
-    if (tool === GHOST) return place(i);
-    if (twice) {
-      // 1回目のタップで変わった印を元に戻してから置く
-      if (G.marks[i] !== GHOST && G.undo.length) G.marks = G.undo.pop();
-      return place(i);
+    if (tool === GHOST) { put(i); return; }
+    if (store.set.hold) {
+      // 長押し: 指を離すか動かすまで × はつけない
+      dropHold();
+      held = { i, timer: setTimeout(() => { dropHold(); put(i); }, 450) };
+      if (G.marks[i] !== GHOST) cells[i].classList.add('holding');
+      return;
     }
-    if (G.marks[i] === GHOST) return;
-    cross(i);
-    paint = { to: G.marks[i], from: i };
+    if (last.i === i && e.timeStamp - last.at < 300) {
+      // 1回目のタップで変わった印を元に戻してから置く
+      if (last.changed && G.undo.length) back();
+      last.i = -1;
+      put(i);
+      return;
+    }
+    const before = G.undo.length;
+    startPaint(i);
+    last = { i, at: e.timeStamp, changed: !!paint || G.undo.length > before };
   });
   window.addEventListener('pointermove', (e) => {
+    if (held) {
+      const i = cellAt(e);
+      if (i === held.i) return;
+      const from = held.i;
+      dropHold(); startPaint(from);
+    }
     if (!paint) return;
     const i = cellAt(e);
     if (i < 0 || i === paint.from) return;
     paint.from = i; last.i = -1;
-    const m = G.marks[i];
-    if (paint.to === CROSS ? m === EMPTY : m === CROSS || m === AUTO) { G.marks[i] = paint.to; SE.mark(); draw(); }
+    if (memoOn && G.marks[i] !== EMPTY) return;
+    const L = layer(), m = L[i];
+    if (paint.to === CROSS ? m === EMPTY : m === CROSS || m === AUTO) { L[i] = paint.to; SE.mark(); draw(); }
   });
-  const endPaint = () => { if (paint) { paint = null; keep(); } };
-  window.addEventListener('pointerup', endPaint);
-  window.addEventListener('pointercancel', endPaint);
+  window.addEventListener('pointerup', () => {
+    if (held) { const i = held.i; dropHold(); cross(i); }
+    if (paint) { paint = null; keep(); }
+  });
+  window.addEventListener('pointercancel', () => { dropHold(); if (paint) { paint = null; keep(); } });
   $('board').addEventListener('keydown', (e) => {
     const i = +e.target.dataset.i, n = G.n;
     const to = { ArrowUp: i - n, ArrowDown: i + n, ArrowLeft: i % n ? i - 1 : -1, ArrowRight: i % n < n - 1 ? i + 1 : -1 }[e.key];
@@ -308,13 +394,24 @@
       e.preventDefault();
       if (G.over || e.repeat) return;
       if (hint) clearHint();
-      if (tool === GHOST) place(i); else cross(i);
+      if (tool === GHOST) put(i); else cross(i);
     }
   });
 
   $('toolX').onclick = () => { tool = CROSS; draw(); };
   $('toolG').onclick = () => { tool = GHOST; draw(); };
-  $('undo').onclick = () => { if (G.undo.length && !G.over) { clearHint(); G.marks = G.undo.pop(); draw(); keep(); } };
+  $('undo').onclick = () => { if (G.undo.length && !G.over) { clearHint(); back(); draw(); keep(); } };
+  $('memo').onclick = () => { if (G.over) return; clearHint(); memoOn = !memoOn; draw(); };
+  $('memoClear').onclick = () => { if (!G.over) clearMemo(); };
+  $('memoFix').onclick = () => { if (!G.over) fixMemo(); };
+  $('wipe').onclick = () => {
+    if (G.over) return;
+    clearHint(); remember();
+    G.marks.forEach((m, i) => { if (wipable(m, i)) G.marks[i] = EMPTY; });
+    // お化けから決まる × は、消しても付け直す
+    if (store.set.auto) G.marks.forEach((m, i) => { if (m === GHOST) G.marks.forEach((k, j) => { if (k === EMPTY && E.clash(G.n, G.reg, i, j)) G.marks[j] = AUTO; }); });
+    draw(); keep();
+  };
   $('hint').onclick = showHint;
   $('hintDo').onclick = () => { const h = hint; clearHint(); if (h) h.act(); draw(); keep(); };
   $('toStages').onclick = () => go('stages');
@@ -332,6 +429,7 @@
   window.addEventListener('resize', () => { if (screen === 'play') draw(); });
 
   $('heroGhost').innerHTML = ghost(1);
+  $('board').addEventListener('contextmenu', (e) => e.preventDefault());
   $('toolGhost').innerHTML = ghost(0);
   go('home');
   if (!store.seenRules) { store.seenRules = true; save(); $('rules').showModal(); }

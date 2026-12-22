@@ -53,7 +53,7 @@ h2 { font-size: 18px; line-height: 1.3; }
 .status span { flex: 1; } #hearts { text-align: center; color: var(--red); letter-spacing: 3px; } #clock { text-align: right; }
 
 #board {
-  width: min(100%, calc(100dvh - 330px)); min-width: min(100%, 300px); margin: auto auto 0; aspect-ratio: 1; display: grid;
+  width: min(100%, calc(100dvh - 400px)); min-width: min(100%, 300px); margin: auto auto 0; aspect-ratio: 1; display: grid;
   border: 3px solid var(--ink); border-radius: 10px; overflow: hidden; background: var(--ink); touch-action: none;
 }
 .cell {
@@ -64,22 +64,39 @@ h2 { font-size: 18px; line-height: 1.3; }
 .cell:focus-visible { outline-offset: -4px; outline-color: #000; z-index: 1; }
 .cell.x::after, .cell.auto::after { content: "×"; font: 700 calc(var(--size) * .62)/1 system-ui, sans-serif; }
 .cell.auto::after { opacity: .38; }
-.cell svg { padding: 6%; animation: pop .28s ease-out; }
+.cell svg { grid-area: 1 / 1; padding: 6%; min-width: 0; min-height: 0; pointer-events: none; }
+.cell[data-look="memo"] svg { opacity: .62; }
+.cell[data-look="won"] svg { animation: pop .4s ease-out; }
+/* 見つけたお化けは、薄くなって上へ消え、人魂が残る */
+.cell.leaving { overflow: visible; z-index: 2; }
+.cell.leaving svg { animation: vanish 1.4s ease-in forwards; }
+.cell.leaving .flame { animation: kindle 1.4s ease-out; }
+@keyframes vanish { 0% { transform: scale(.3); opacity: 1; } 12% { transform: scale(1.15); } 20%, 40% { transform: none; opacity: 1; } 100% { transform: translateY(-65%) scale(1.15); opacity: 0; } }
+@keyframes kindle { 0%, 50% { opacity: 0; transform: scale(.3); } 100% { opacity: 1; transform: none; } }
+.cell.memo-x::after { content: "×"; font: 700 calc(var(--size) * .5)/1 system-ui, sans-serif; color: #a3005c; }
+.cell.memo-x, .cell[data-look="memo"] { outline: 2px dashed #a3005c; outline-offset: -4px; }
+.cell.holding { box-shadow: inset 0 0 0 calc(var(--size) * .5) rgba(255, 255, 255, .75); transition: box-shadow .45s linear; }
+.cell[data-num]::before { content: attr(data-num); position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: calc(var(--size) * .62); height: calc(var(--size) * .62); border-radius: 50%; background: var(--ink); color: #fff; font: 700 calc(var(--size) * .4)/calc(var(--size) * .62) system-ui, sans-serif; text-align: center; z-index: 1; }
+.cell[data-num]::after { content: none !important; }
+#board.memo-on { box-shadow: 0 0 0 4px #ff8fc6; }
 .cell.miss { animation: shake .35s; background: var(--red); }
 #board.hinting .cell:not(.lit):not(.goal) { filter: brightness(.45); }
 .cell.goal { box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 6px var(--ink); }
 @keyframes pop { from { transform: scale(.3); } 70% { transform: scale(1.12); } }
 @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 
-.hint { min-height: 76px; display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 1.5; visibility: hidden; }
-.hint.on { visibility: visible; }
+.hint { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.45; }
+.panel { min-height: 92px; display: grid; align-items: center; }
+.memo-bar #memoClear { background: var(--wall); color: var(--paper); }
+button:disabled { opacity: .45; cursor: default; }
 .hint p { flex: 1; } .hint button { background: var(--moon); color: var(--ink); font-weight: 700; white-space: nowrap; }
-.tools { display: flex; gap: 8px; margin-bottom: auto; }
+.tools { display: flex; gap: 8px; }
+.tools:last-child { margin-bottom: auto; }
 .tools > button { flex: 1; padding: 8px 4px; white-space: nowrap; }
 .switch { flex: 2.2; display: flex; background: var(--wall); border-radius: var(--r); }
 .switch button { flex: 1; padding: 8px 4px; display: flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; font-size: 15px; }
 .switch b { font: 700 20px/1 system-ui; } .switch i { width: 22px; height: 22px; }
-.switch [aria-pressed="true"] { background: var(--paper); color: var(--ink); }
+.switch [aria-pressed="true"], #memo[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
 
 dialog { margin: auto; height: fit-content; max-height: 86vh; border: 0; border-radius: 22px; width: min(88vw, 380px); padding: 24px; background: var(--wall); color: var(--paper); }
 dialog[open] { display: flex; flex-direction: column; gap: 14px; }
@@ -90,4 +107,4 @@ dialog label { display: flex; justify-content: space-between; align-items: cente
 dialog small { display: block; color: var(--dim); }
 dialog input { width: 26px; height: 26px; accent-color: var(--moon); flex: none; }
 #result { text-align: center; }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } .cell.leaving svg:not(.flame) { display: none; } }

@@ -36,13 +36,20 @@
   <div class="top"><button class="round" id="toStages" aria-label="もどる">←</button><h2 id="playTitle"></h2><button class="round" data-open="settings" aria-label="せってい">⚙︎</button></div>
   <div class="status"><span id="count"></span><span id="hearts"></span><span id="clock"></span></div>
   <div id="board" role="group" aria-label="パズル"></div>
-  <div class="hint" id="hintBox" role="status"><p id="hintText"></p><button id="hintDo">やってみる</button></div>
+  <div class="panel">
+    <div class="hint" id="hintBox" role="status" hidden><p id="hintText"></p><button id="hintDo">やってみる</button></div>
+    <div class="hint memo-bar" id="memoBar" hidden><p>きめるまでは ハートが へらないよ。</p><button id="memoClear">けす</button><button id="memoFix">きめる</button></div>
+  </div>
   <div class="tools">
     <div class="switch">
       <button id="toolX" aria-pressed="true"><b>×</b>しるし</button>
       <button id="toolG" aria-pressed="false"><i id="toolGhost"></i>おばけ</button>
     </div>
+    <button id="memo" aria-pressed="false">もしも</button>
+  </div>
+  <div class="tools">
     <button id="undo">もどす</button>
+    <button id="wipe">×を けす</button>
     <button id="hint">ヒント</button>
   </div>
 </main>
@@ -55,12 +62,14 @@
     <li><b>となりは はずかしい。</b>ななめでも、くっつくのは だめ。</li>
   </ol>
   <p>1かい タップで ×じるし。<br>すばやく 2かい タップで おばけを おく。<br>ゆびで なぞると × を まとめて つけられるよ。</p>
+  <p><b>もしも</b>を おすと、ためしに おける。だめなら「けす」、よければ「きめる」。</p>
   <button class="primary" data-close>わかった</button>
 </dialog>
 
 <dialog id="settings">
   <h2>せってい</h2>
   <label><span>おと</span><input type="checkbox" data-set="sound"></label>
+  <label><span>ながおしで おばけを おく<small>2かい タップの かわり。まちがえて おきにくい</small></span><input type="checkbox" data-set="hold"></label>
   <label><span>おけない マスに じどうで ×</span><input type="checkbox" data-set="auto"></label>
   <label><span>まちがえても おわらない<small>ハートが へらなくなります</small></span><input type="checkbox" data-set="gentle"></label>
   <button class="primary" data-close>とじる</button>
