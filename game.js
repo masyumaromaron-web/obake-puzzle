@@ -53,6 +53,7 @@
     keep();
     screen = name;
     for (const s of ['home', 'stages', 'play']) $(s).hidden = s !== name;
+    $('toast').hidden = true;
     if (name === 'home') drawHome();
     if (name === 'stages') drawStages();
     if (name === 'stages') showRoom(); else window.scrollTo(0, 0);
@@ -74,6 +75,10 @@
 
   // ステージの家。下の階が1番で、クリアするたびに上へのぼる
   const PER = 4; // 1階あたりの部屋の数
+  // おには1問ずつ。前の問題をクリアすると開く(クリア済みと、遊びかけの問題はいつでも遊べる)
+  const canPlay = (level, i) => level !== 'oni' || i === 0 || !!store.clear[level + i] || !!store.clear[level + (i - 1)] || !!(store.game && store.game.level === level && store.game.index === i);
+  let toastT;
+  function toast(text) { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, 2200); }
   let focus = -1; // 直前に遊んだ部屋。もどった時にそこを見せる
   function drawStages() {
     const list = P[shownLevel], t = House.THEMES[shownLevel], rows = Math.ceil(list.length / PER), grid = $('stageGrid');
@@ -85,12 +90,12 @@
     grid.innerHTML = '';
     list.forEach((p, i) => {
       const c = store.clear[shownLevel + i], b = document.createElement('button'), on = store.game && store.game.level === shownLevel && store.game.index === i;
-      const state = c ? (c.perfect ? 'perfect' : 'done') : i === next ? 'next' : 'dark';
+      const state = c ? (c.perfect ? 'perfect' : 'done') : i === next ? 'next' : canPlay(shownLevel, i) ? 'dark' : 'locked';
       b.className = state; b.style.gridRow = rows - Math.floor(i / PER); b.style.gridColumn = i % PER + 1;
       b.innerHTML = House.room(i, state, t.trim) + (on || state === 'next' ? '<em>' + (on ? '続き' : '次') + '</em>' : '') +
         (state === 'next' ? '<i>' + ghost(i) + '</i>' : '') + '<span><b>' + (i + 1) + '</b> ' + (c ? (c.best ? clock(c.best) : 'クリア') : p.n + '×' + p.n) + '</span>';
-      b.setAttribute('aria-label', (i + 1) + '番 ' + p.n + '×' + p.n + (c ? ' クリア済み' : ''));
-      b.onclick = () => { focus = i; start(shownLevel, i); };
+      b.setAttribute('aria-label', (i + 1) + '番 ' + p.n + '×' + p.n + (c ? ' クリア済み' : state === 'locked' ? ' まだ開いていない' : ''));
+      b.onclick = () => { if (state === 'locked') { SE.mark(); toast('前の問題をクリアすると開くよ'); return; } focus = i; start(shownLevel, i); };
       grid.append(b);
     });
   }

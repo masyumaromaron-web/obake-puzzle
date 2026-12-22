@@ -1,5 +1,5 @@
 // ネットがあれば最新を取り、なければ前に保存したものを使う
-const NAME = 'obake-3', FILES = ['./', 'style.css', 'engine.js', 'puzzles.js', 'house.js', 'game.js', 'icon.svg', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest'];
+const NAME = 'obake-4', FILES = ['./', 'style.css', 'engine.js', 'puzzles.js', 'house.js', 'game.js', 'icon.svg', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(NAME).then((c) => c.addAll(FILES))); });
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
