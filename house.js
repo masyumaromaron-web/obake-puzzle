@@ -2,8 +2,37 @@
 (function () {
   'use strict';
   const INK = '#14202c';
-  const p = (d, fill, sw, stroke) => '<path d="' + d + '" fill="' + (fill || 'none') + '"' + (sw ? ' stroke="' + (stroke || INK) + '" stroke-width="' + sw + '" stroke-linejoin="round" stroke-linecap="round"' : '') + '/>';
-  const o = (x, y, r, fill, sw, ry) => '<ellipse cx="' + x + '" cy="' + y + '" rx="' + r + '" ry="' + (ry || r) + '" fill="' + fill + '"' + (sw ? ' stroke="' + INK + '" stroke-width="' + sw + '"' : '') + '/>';
+  // ---------- 色と影(「空飛ぶサンタ」と同じ感じ) ----------
+  // ぬる時に、左上からの光・右下の影・同じ色をまぜたふちどりを自動で足す
+  const hex = (f) => typeof f === 'string' && f[0] === '#' && f !== INK;
+  const rgb = (h) => (h.length === 4 ? [1, 2, 3].map((i) => parseInt(h[i] + h[i], 16)) : [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16)));
+  const out = (q) => 'rgb(' + q.map((v) => Math.round(Math.max(0, Math.min(255, v)))).join() + ')';
+  const mix = (a, b, t) => { const q = rgb(b); return out(rgb(a).map((v, i) => v + (q[i] - v) * t)); };
+  const deep = (f, t) => { const q = rgb(f), k = q[0] > q[2] + 30 ? [.36, .66, .56] : [.62, .7, .34]; return out(q.map((v, i) => v * (1 - t * k[i]))); }; // 色をにごらせずに暗くする
+  const edge = (f) => { if (!hex(f)) return INK; const q = rgb(f), low = Math.min(...q) * .85; return out(rgb(INK).map((v, i) => v + (q[i] - low) * .3)); };
+  // グラデーションは色ごとに1つだけ作り、ページのすみに置いて、みんなで使う
+  const made = {}; let defs = null;
+  const tone = (f) => {
+    if (!hex(f)) return f || 'none';
+    if (!made[f]) {
+      if (!defs) { document.body.insertAdjacentHTML('afterbegin', '<svg id="tones" aria-hidden="true" style="position:absolute;width:0;height:0"><defs></defs></svg>'); defs = document.querySelector('#tones defs'); }
+      made[f] = 'url(#tone' + f.slice(1) + ')';
+      const el = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient'); el.id = 'tone' + f.slice(1);
+      for (const [k, v] of Object.entries({ x1: .25, y1: 0, x2: .75, y2: 1 })) el.setAttribute(k, v);
+      for (const [at, col] of [[0, mix(f, '#fff9e2', .3)], [.42, f], [1, deep(f, .34)]]) { const st = document.createElementNS('http://www.w3.org/2000/svg', 'stop'); st.setAttribute('offset', at); st.setAttribute('stop-color', col); el.append(st); }
+      defs.append(el);
+    }
+    return made[f];
+  };
+  let clips = 0;
+  const pen = (d, fill, sw, stroke) => '<path d="' + d + '" fill="' + fill + '"' + (sw ? ' stroke="' + stroke + '" stroke-width="' + sw + '" stroke-linejoin="round" stroke-linecap="round"' : '') + '/>';
+  const p = (d, fill, sw, stroke) => {
+    if (!(sw >= 5 && hex(fill))) return pen(d, tone(fill), sw, stroke || edge(fill));
+    // 大きい形は、ふちの内がわの右下に影、左上に光を入れる
+    const id = 'clip' + clips++;
+    return pen(d, tone(fill)) + '<clipPath id="' + id + '"><path d="' + d + '"/></clipPath><g clip-path="url(#' + id + ')"><g opacity=".5" transform="translate(-4 -5)">' + pen(d, 'none', 7, deep(fill, .62)) + '</g><g opacity=".45" transform="translate(3 3)">' + pen(d, 'none', 3, '#fff') + '</g></g>' + pen(d, 'none', sw, stroke || edge(fill));
+  };
+  const o = (x, y, r, fill, sw, ry) => '<ellipse cx="' + x + '" cy="' + y + '" rx="' + r + '" ry="' + (ry || r) + '" fill="' + (r < 4 ? fill : tone(fill)) + '"' + (sw ? ' stroke="' + edge(fill) + '" stroke-width="' + sw + '"' : '') + '/>';
   const g = (x, y, s, inner, rot) => '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')' + (rot ? ' rotate(' + rot + ')' : '') + '">' + inner + '</g>';
   const svg = (box, inner) => '<svg viewBox="' + box + '" aria-hidden="true">' + inner + '</svg>';
 
@@ -16,20 +45,22 @@
 
   // ---------- おばけ(100×100) ----------
   const line = (d) => p(d, '', 4);
+  const eye = (x, y) => o(x, y, 5.6, INK, 0, 6.2) + o(x + 1.8, y - 2.2, 2, '#fff') + o(x - 2, y + 2.4, 1, 'rgba(255,255,255,.7)');
   const FACES = [
-    o(38, 44, 5, INK) + o(62, 44, 5, INK) + o(50, 57, 5, INK, 0, 6),
+    eye(38, 44) + eye(62, 44) + o(50, 57, 5, '#7d2f4a', 0, 6) + o(50, 60, 3, '#ff8f9c', 0, 2.4),
     line('M32 45q6-7 12 0M56 45q6-7 12 0M43 55q7 8 14 0'),
-    o(38, 44, 5, INK) + line('M56 45h12M45 57h10'),
+    eye(38, 44) + line('M56 45h12M45 57h10'),
   ];
-  const ghost = (kind) => p('M16 84V46C16 25 31 10 50 10s34 15 34 36v38c0 7-8 8-11 2-3-5-9-5-12 0s-8 5-11 0-8-5-11 0-9 5-12 0c-3 6-11 5-11-2z', '#fffdf6', 4) +
-    FACES[kind % 3] + o(28, 55, 5, '#ff9d94', 0, 3.5) + o(72, 55, 5, '#ff9d94', 0, 3.5);
+  const ghost = (kind) => o(50, 93, 30, 'rgba(18,16,60,.22)', 0, 4.5) + p('M16 84V46C16 25 31 10 50 10s34 15 34 36v38c0 7-8 8-11 2-3-5-9-5-12 0s-8 5-11 0-8-5-11 0-9 5-12 0c-3 6-11 5-11-2z', '#fffdf6', 4, '#2b3052') +
+    p('M60 14Q82 22 82 47v36q-1 5-5 2-4-5-4-13V48q0-24-13-34z', 'rgba(126,134,208,.38)') + p('M24 44Q25 25 41 18', '', 4.5, '#fff') +
+    FACES[kind % 3] + o(28, 55, 5.5, '#ff9d94', 0, 3.8) + o(72, 55, 5.5, '#ff9d94', 0, 3.8);
   const CROWN = p('M28 16l-4-26 14 11L50-16l12 15 14-11-4 26q-22-8-44 0z', '#ffd766', 4) + o(50, 2, 4, '#ff7d72', 2);
   // 頭や体につけるもの
   const WEAR = [
     p('M66 16L48 6v22zM66 16l19-9v22z', '#ff8fb5', 4) + o(66, 17, 5, '#ff5f93', 3),
     p('M31 17L50-18 69 17q-19-9-38 0z', '#7fc8f0', 4) + p('M39 4l19 5', '', 4, '#fff') + o(50, -18, 6, '#ffd766', 3),
     '<g fill="none" stroke="' + INK + '" stroke-width="4"><circle cx="37" cy="44" r="12"/><circle cx="63" cy="44" r="12"/><path d="M49 43h2"/></g>',
-    [0, 72, 144, 216, 288].map((a) => '<ellipse cx="28" cy="7" rx="6" ry="8" fill="#ffb1cf" stroke="' + INK + '" stroke-width="2.5" transform="rotate(' + a + ' 28 16)"/>').join('') + o(28, 16, 5, '#ffd766', 2.5),
+    [0, 72, 144, 216, 288].map((a) => '<ellipse cx="28" cy="7" rx="6" ry="8" fill="' + tone('#ffb1cf') + '" stroke="' + edge('#ffb1cf') + '" stroke-width="2.5" transform="rotate(' + a + ' 28 16)"/>').join('') + o(28, 16, 5, '#ffd766', 2.5),
     p('M20 28Q28-6 58 0q30 6 34 34-14-12-22-12-20-10-50 6z', '#8f83d8', 4) + p('M19 28q28-14 52-4', '', 9) + p('M19 28q28-14 52-4', '', 4, '#fff') + o(92, 36, 7, '#fff', 3),
     p('M16 66q34 12 68 0v11q-34 12-68 0z', '#e8574f', 3.5) + p('M62 74l12-2 3 20-13 1z', '#e8574f', 3.5),
     p('M50 12q-2-16 12-22 8 16-12 22zM50 12q-4-12-18-12 2 14 18 12z', '#8fcf7b', 3.5),
@@ -73,6 +104,7 @@
         THINGS[k3] + g(18, 27, .44, ghost(i + (i >> 2)) + top) +
         (state === 'perfect' ? p('M16 22l1.500 4 4 1.500-4 1.500-1.500 4-1.500-4-4-1.500 4-1.500zM63 36l1.200 3 3 1.200-3 1.200-1.200 3-1.200-3-3-1.200 3-1.200z', '#fff') : '');
     }
+    c += p('M5 76V34Q5 5 40 5t35 29v42h-3V40Q71 12 41 12T11 40v36z', 'rgba(24,14,60,.2)');
     return svg('0 0 80 80', c + p(ARCH, '', 7) + p(ARCH, '', 3.5, state === 'perfect' || state === 'next' ? '#ffd766' : trim) + p('M2 77h76', '', 6) + p('M3 77h74', '', 3, trim));
   }
 
