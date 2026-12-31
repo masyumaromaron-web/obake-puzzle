@@ -157,11 +157,11 @@
     });
   }
 
-  /** 盤面を、あいている場所いっぱいに広げる。11×11 からは縦も少しのばして押しやすくする。 */
+  /** 盤面を、あいている場所いっぱいに広げる。マスはいつも正方形。 */
   function fit() {
     const f = $('field'), w = Math.min(f.clientWidth, f.clientHeight), b = $('board');
     b.style.width = w + 'px';
-    b.style.height = Math.min(f.clientHeight, w * (G.n >= 11 ? 1.15 : 1)) + 'px';
+    b.style.height = w + 'px';
     b.style.setProperty('--size', w / G.n + 'px');
   }
 
