@@ -8,7 +8,29 @@
     { id: 'hard', name: '難しい', note: '9×9' },
     { id: 'oni', name: 'おに', note: '10×10 から 12×12' },
   ];
-  const ROOMS = ['#f2a7a0', '#8ec9e8', '#f6d56b', '#9fd39a', '#c9a9e6', '#f3f0e6', '#e59a4f', '#5fb3a6', '#b9b4a6', '#e58fc0', '#7f9be0', '#c3dc5a'];
+  // 赤 水色 黄 緑 むらさき 白 オレンジ 青緑 灰色 ピンク 青 黄緑。どの2色も、はっきりちがって見えるように選んだ
+  const ROOMS = ['#ff5f5c', '#74d2ff', '#ffe03d', '#3fae4c', '#b76bf2', '#ffffff', '#ef8a17', '#149a96', '#a0969a', '#ffb3e2', '#4880ff', '#c2f56e'];
+  // 色と色のちがい(目で見た感じに近い計算)
+  const LAB = ROOMS.map((h) => {
+    const [R, G, B] = [1, 3, 5].map((i) => { const v = parseInt(h.substr(i, 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+    const l = Math.cbrt(.4122 * R + .5363 * G + .0515 * B), m = Math.cbrt(.2119 * R + .6807 * G + .1074 * B), s = Math.cbrt(.0883 * R + .2817 * G + .63 * B);
+    return [.2105 * l + .7936 * m - .0041 * s, 1.978 * l - 2.4286 * m + .4506 * s, .0259 * l + .7828 * m - .8087 * s];
+  });
+  const near = LAB.map((a) => LAB.map((b) => 1 / (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) + .01) ** 4));
+  /** となり合う部屋が似た色にならないように、部屋の色を決める。同じ問題なら、いつも同じ色になる。 */
+  function paintRooms(n, reg) {
+    const touch = new Set();
+    reg.forEach((g, i) => { for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) { const x = i % n + dx, y = Math.floor(i / n) + dy; if (x >= 0 && x < n && y < n && reg[y * n + x] !== g) touch.add(Math.min(g, reg[y * n + x]) * 16 + Math.max(g, reg[y * n + x])); } });
+    const pairs = [...touch].map((k) => [k >> 4, k & 15]), pick = ROOMS.map((_, i) => i), bad = () => pairs.reduce((t, [a, b]) => t + near[pick[a]][pick[b]], 0);
+    for (let now = bad(), moved = true; moved;) {
+      moved = false;
+      for (let a = 0; a < n; a++) for (let b = a + 1; b < ROOMS.length; b++) {
+        [pick[a], pick[b]] = [pick[b], pick[a]]; const t = bad();
+        if (t < now - 1e-9) { now = t; moved = true; } else [pick[a], pick[b]] = [pick[b], pick[a]];
+      }
+    }
+    return pick.map((i) => ROOMS[i]);
+  }
   const EMPTY = 0, CROSS = 1, GHOST = 2, AUTO = 3;
 
   // ---------- 絵 ----------
@@ -142,13 +164,13 @@
   }
 
   function build() {
-    const { n, reg } = G, board = $('board');
+    const { n, reg } = G, board = $('board'), colors = paintRooms(n, reg);
     board.innerHTML = '';
     board.style.gridTemplate = 'repeat(' + n + ', 1fr) / repeat(' + n + ', 1fr)';
     cells = reg.map((g, i) => {
       const b = document.createElement('button');
       b.className = 'cell'; b.dataset.i = i; b.tabIndex = i ? -1 : 0;
-      b.style.setProperty('--room', ROOMS[g]);
+      b.style.setProperty('--room', colors[g]);
       // となりが同じ部屋なら細いすき間、ちがう部屋なら太いすき間
       const edge = (on, j) => (on && reg[j] === g ? '.7px' : '2px');
       b.style.borderWidth = [edge(i >= n, i - n), edge(i % n < n - 1, i + 1), edge(i < n * (n - 1), i + n), edge(i % n > 0, i - 1)].join(' ');
